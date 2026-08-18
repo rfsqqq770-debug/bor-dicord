@@ -1,0 +1,153 @@
+const { Client, GatewayIntentBits, Partials, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.DirectMessages
+    ],
+    partials: [Partials.Channel, Partials.Message, Partials.User, Partials.GuildMember]
+});
+
+client.once('ready', async () => {
+    console.log(`🤖 BOT ONLINE E CONNESSO COME: ${client.user.tag}`);
+
+    const commands = [
+        new SlashCommandBuilder()
+            .setName('arresto')
+            .setDescription('Verbale Arresto')
+            .addUserOption(o => o.setName('utente').setDescription('Utente arrestato').setRequired(true))
+            .addStringOption(o => o.setName('nome_cognome').setDescription('Nome e Cognome RP').setRequired(true))
+            .addStringOption(o => o.setName('agente').setDescription('Nome Agente').setRequired(true))
+            .addStringOption(o => o.setName('motivazione').setDescription('Motivazione arresto').setRequired(true)),
+            
+        new SlashCommandBuilder()
+            .setName('multa')
+            .setDescription('Verbale Multa')
+            .addUserOption(o => o.setName('utente').setDescription('Utente multato').setRequired(true))
+            .addStringOption(o => o.setName('nome_cognome').setDescription('Nome e Cognome RP').setRequired(true))
+            .addStringOption(o => o.setName('agente').setDescription('Nome Agente').setRequired(true))
+            .addStringOption(o => o.setName('violazione').setDescription('Violazione contestata').setRequired(true))
+            .addStringOption(o => o.setName('luogo').setDescription('Luogo infrazione').setRequired(true))
+            .addIntegerOption(o => o.setName('valore').setDescription('Valore sanzione in euro').setRequired(true))
+            .addIntegerOption(o => o.setName('punti').setDescription('Punti detratti').setRequired(true))
+            .addStringOption(o => o.setName('dettagli').setDescription('Dettagli aggiuntivi').setRequired(true)),
+
+        new SlashCommandBuilder()
+            .setName('database')
+            .setDescription('Consulta il database cittadino')
+    ];
+    
+    try {
+        await client.application.commands.set(commands);
+        console.log("✅ Tutti i comandi Slash (/arresto, /multa, /database) sono stati registrati con successo!");
+    } catch (error) {
+        console.error("❌ Errore nella registrazione dei comandi:", error);
+    }
+});
+
+client.on('interactionCreate', async interaction => {
+    if (interaction.isChatInputCommand()) {
+        if (interaction.commandName === 'arresto') {
+            const embed = new EmbedBuilder()
+                .setColor(0xFF0000)
+                .setTitle("Verbale Arresto")
+                .setDescription(`Utente: <@${interaction.options.getUser('utente').id}>\nNome e Cognome: ${interaction.options.getString('nome_cognome')}\nAgente: ${interaction.options.getString('agente')}\nMotivazione: ${interaction.options.getString('motivazione')}\nVerbale: arresto`);
+            
+            await interaction.reply({ content: "CONTESSA RP | EH", embeds: [embed] });
+        }
+
+        if (interaction.commandName === 'multa') {
+            const embed = new EmbedBuilder()
+                .setColor(0xFFA500)
+                .setTitle("Multa")
+                .setDescription(`Utente: <@${interaction.options.getUser('utente').id}>\nNome e Cognome: ${interaction.options.getString('nome_cognome')}\nAgente: ${interaction.options.getString('agente')}\nViolazione: ${interaction.options.getString('violazione')}\nLuogo: ${interaction.options.getString('luogo')}\nValore: ${interaction.options.getInteger('valore')}\nPunti: ${interaction.options.getInteger('punti')}\nDettagli: ${interaction.options.getString('dettagli')}`);
+            
+            await interaction.reply({ content: "CONTESSA RP | EH", embeds: [embed] });
+        }
+
+        if (interaction.commandName === 'database') {
+            const row = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId('dbv2_penali').setLabel('Precedenti Penali').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('dbv2_fascicolo').setLabel('Fascicolo').setStyle(ButtonStyle.Primary)
+            );
+            await interaction.reply({ content: "DATABASE CITTADINO\nSeleziona un'opzione:", components: [row], ephemeral: true });
+        }
+    }
+
+    if (interaction.isButton()) {
+        if (interaction.customId.startsWith('dbv2_')) {
+            return interaction.reply({ content: "Consultazione database completata.", ephemeral: true });
+        }
+
+        const parts = interaction.customId.split('_');
+        if (parts.length < 3) return;
+        const azione = parts[0];
+        const tipo = parts[1];
+        const userId = parts[2];
+        
+        const member = await interaction.guild.members.fetch(userId).catch(() => null);
+        
+        const ruoliAttesa = { 
+            cittadinanza: "1527790035339051088", 
+            patente: "1527795409379004587", 
+            porto: "1527952644575072326" 
+        };
+
+        const ruoliDefinitivi = {
+            cittadinanza: "1527781281851506808",
+            patente: "1527794773644021902",
+            porto: "1527952544847102062"
+        };
+
+        if (azione === 'invia') {
+             if (member && ruoliAttesa[tipo]) {
+                 await member.roles.add(ruoliAttesa[tipo]).catch(() => {});
+             }
+             return interaction.reply({ content: "Modulo inviato con successo!", ephemeral: true });
+        }
+
+        if (azione === 'accetta' || azione === 'rifiuta') {
+            if (member) {
+                if (ruoliAttesa[tipo]) {
+                    await member.roles.remove(ruoliAttesa[tipo]).catch(() => {});
+                }
+                if (azione === 'accetta' && ruoliDefinitivi[tipo]) {
+                    await member.roles.add(ruoliDefinitivi[tipo]).catch(() => {});
+                    try {
+                        await member.send(`La tua richiesta di ${tipo} è stata APPROVATA!`);
+                    } catch (e) {}
+                } else if (azione === 'rifiuta') {
+                    try {
+                        await member.send(`La tua richiesta di ${tipo} è stata RIFIUTATA.`);
+                    } catch (e) {}
+                }
+            }
+            
+            await interaction.message.delete().catch(() => {});
+            return interaction.reply({ content: "Richiesta gestita con successo.", ephemeral: true });
+        }
+    }
+});
+
+client.on('messageCreate', async message => {
+    if (message.author.bot) return;
+
+    if (message.content.startsWith('!permadeath')) {
+        const args = message.content.split('|'); 
+        if (args.length < 5) {
+            return message.reply("Sintassi errata! Usa: !permadeath | @utente | Nome Personaggio | Tipo | Motivazione");
+        }
+        
+        const embed = new EmbedBuilder()
+            .setColor(0x000000)
+            .setTitle("Permadeath / Permajail")
+            .setDescription(`Utente: ${args[1].trim()}\nPersonaggio: ${args[2].trim()}\nTipo: ${args[3].trim()}\nMotivazione: ${args[4].trim()}\nRegistrato da: <@${message.author.id}>`);
+        
+        await message.channel.send({ content: "CONTESSA RP | EH", embeds: [embed] });
+    }
+});
+
+client.login(TOKEN);
