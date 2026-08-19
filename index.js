@@ -1,3 +1,14 @@
+const express = require('express');
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+    res.send('🤖 Bot Bari Italy RP è online!');
+});
+
+app.listen(PORT, () => {
+    console.log(`🌐 Server web avviato sulla porta ${PORT}`);
+});
 const { 
     Client, 
     GatewayIntentBits, 
@@ -155,5 +166,3 @@ client.on('messageCreate', async message => {
         }
     }
 });
-
-// INCOLLA QUI IL TUO NUOVO TOKEN 
